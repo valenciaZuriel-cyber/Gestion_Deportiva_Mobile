@@ -22,8 +22,13 @@ export default function LoginScreen({ navigation }) {
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const irALogin = useCallback(() => {
-    if (navigation?.replace) {
+  const irALoginPor401 = useCallback(() => {
+    if (navigation?.reset) {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } else if (navigation?.replace) {
       navigation.replace('Login');
     }
   }, [navigation]);
@@ -33,9 +38,15 @@ export default function LoginScreen({ navigation }) {
     AsyncStorage.getItem('sesion_deportes')
       .then((raw) => {
         if (!active || !raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed?.token) {
-          navigation.replace('MainTabs');
+        try {
+          const parsed = JSON.parse(raw);
+          const token = parsed?.token || parsed?.accessToken;
+          const role = String(parsed?.role || parsed?.rol || 'USER').toUpperCase();
+          if (token && role !== 'ADMIN') {
+            navigation.replace('MainTabs');
+          }
+        } catch {
+          AsyncStorage.removeItem('sesion_deportes').catch(() => {});
         }
       })
       .catch(() => {});
@@ -46,6 +57,8 @@ export default function LoginScreen({ navigation }) {
   }, [navigation]);
 
   const handleLogin = async () => {
+    if (loading) return;
+
     if (!email.trim() || !password.trim()) {
       setErrorMsg('Por favor ingresa tu correo y contraseña.');
       return;
@@ -61,7 +74,7 @@ export default function LoginScreen({ navigation }) {
           email: email.trim(),
           password,
         },
-        irALogin
+        irALoginPor401
       );
 
       const token =
@@ -97,6 +110,7 @@ export default function LoginScreen({ navigation }) {
         'sesion_deportes',
         JSON.stringify({
           token,
+          accessToken: token,
           role,
           email: usuario.email || email.trim(),
           user: usuario,
@@ -107,7 +121,10 @@ export default function LoginScreen({ navigation }) {
     } catch (error) {
       const msg = error?.message || 'No se pudo iniciar sesión.';
       setErrorMsg(msg);
-      Alert.alert('Error al iniciar sesión', msg);
+      Alert.alert(
+        msg.includes('403') ? 'Acceso restringido' : 'Error al iniciar sesión',
+        msg
+      );
     } finally {
       setLoading(false);
     }

@@ -1,16 +1,30 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS } from '../styles/theme';
 
 export default function MobileHeader({ title = 'Gestión Deportiva', navigation }) {
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+
     try {
       await AsyncStorage.removeItem('sesion_deportes');
     } catch (e) {
       console.error(e);
+    } finally {
+      setLoggingOut(false);
     }
-    if (navigation?.replace) {
+
+    const navTarget = navigation?.getParent ? navigation.getParent() : navigation;
+    if (navTarget?.reset) {
+      navTarget.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } else if (navigation?.replace) {
       navigation.replace('Login');
     }
   };
@@ -21,8 +35,12 @@ export default function MobileHeader({ title = 'Gestión Deportiva', navigation 
         {title}
       </Text>
 
-      <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-        <Text style={styles.logoutText}>Salir</Text>
+      <TouchableOpacity
+        onPress={handleLogout}
+        style={[styles.logoutBtn, loggingOut && { opacity: 0.7 }]}
+        disabled={loggingOut}
+      >
+        <Text style={styles.logoutText}>{loggingOut ? 'Saliendo...' : 'Salir'}</Text>
       </TouchableOpacity>
     </View>
   );

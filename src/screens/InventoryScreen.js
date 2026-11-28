@@ -11,6 +11,8 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MobileHeader from '../components/MobileHeader';
@@ -60,8 +62,15 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
   const [cantidad, setCantidad] = useState(1);
   const [cancha, setCancha] = useState('');
 
-  const irALogin = useCallback(() => {
-    if (navigation?.replace) {
+  const irALoginPor401 = useCallback(() => {
+    setSelectedItem(null);
+    const navTarget = navigation?.getParent ? navigation.getParent() : navigation;
+    if (navTarget?.reset) {
+      navTarget.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } else if (navigation?.replace) {
       navigation.replace('Login');
     }
   }, [navigation]);
@@ -72,7 +81,7 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
       else setLoading(true);
 
       try {
-        const data = await apiFetch.get('/api/sports/items', irALogin);
+        const data = await apiFetch.get('/api/sports/items', irALoginPor401);
         const lista = Array.isArray(data)
           ? data
           : Array.isArray(data?.items)
@@ -82,13 +91,16 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
               : [];
         setItems(lista.map(normalizarItem));
       } catch (error) {
-        Alert.alert('Error', error.message || 'No se pudo cargar el inventario.');
+        const msg = error?.message || 'No se pudo cargar el inventario.';
+        if (!msg.includes('401')) {
+          Alert.alert(msg.includes('403') ? 'Acceso restringido' : 'Error', msg);
+        }
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [irALogin]
+    [irALoginPor401]
   );
 
   useEffect(() => {
@@ -141,7 +153,7 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
           cantidad: Number(cantidad),
           canchaOActividad: cancha.trim(),
         },
-        irALogin
+        irALoginPor401
       );
 
       await cargarInventario(false);
@@ -154,7 +166,10 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
       setCantidad(1);
       Alert.alert('¡Listo!', 'Tu solicitud de préstamo ha sido registrada.');
     } catch (error) {
-      Alert.alert('Error', error.message || 'No se pudo registrar el préstamo.');
+      const msg = error?.message || 'No se pudo registrar el préstamo.';
+      if (!msg.includes('401')) {
+        Alert.alert(msg.includes('403') ? 'Acceso restringido' : 'Error', msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -204,7 +219,12 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
           onPress={() => setSoloDisponibles(!soloDisponibles)}
           style={styles.checkRow}
         >
-          <View style={[styles.checkbox, soloDisponibles && { backgroundColor: COLORS.info, borderColor: COLORS.info }]}>
+          <View
+            style={[
+              styles.checkbox,
+              soloDisponibles && { backgroundColor: COLORS.info, borderColor: COLORS.info },
+            ]}
+          >
             {soloDisponibles && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
           </View>
           <Text style={styles.checkLabel}>Mostrar solo disponibles</Text>
@@ -263,8 +283,16 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
         )}
       </View>
 
-      <Modal visible={!!selectedItem} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={!!selectedItem}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedItem(null)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.bottomSheet}>
             <View style={styles.sheetHandle} />
 
@@ -331,7 +359,7 @@ export default function InventoryScreen({ navigation, onLoanCreated }) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

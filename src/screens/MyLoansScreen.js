@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import MobileHeader from '../components/MobileHeader';
 import { COLORS } from '../styles/theme';
@@ -60,8 +61,14 @@ export default function MyLoansScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const irALogin = useCallback(() => {
-    if (navigation?.replace) {
+  const irALoginPor401 = useCallback(() => {
+    const navTarget = navigation?.getParent ? navigation.getParent() : navigation;
+    if (navTarget?.reset) {
+      navTarget.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    } else if (navigation?.replace) {
       navigation.replace('Login');
     }
   }, [navigation]);
@@ -72,7 +79,7 @@ export default function MyLoansScreen({ navigation }) {
       else setLoading(true);
 
       try {
-        const data = await apiFetch.get('/api/sports/loans', irALogin);
+        const data = await apiFetch.get('/api/sports/loans', irALoginPor401);
         const lista = Array.isArray(data)
           ? data
           : Array.isArray(data?.loans)
@@ -82,13 +89,16 @@ export default function MyLoansScreen({ navigation }) {
               : [];
         setLoans(lista);
       } catch (error) {
-        console.error('Error al cargar préstamos:', error.message);
+        const msg = error?.message || 'No se pudieron cargar los préstamos.';
+        if (!msg.includes('401')) {
+          Alert.alert(msg.includes('403') ? 'Acceso restringido' : 'Error', msg);
+        }
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [irALogin]
+    [irALoginPor401]
   );
 
   useEffect(() => {
